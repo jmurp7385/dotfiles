@@ -2,6 +2,19 @@
 # Self-executing Windows Bootstrap Hook
 $ErrorActionPreference = "Stop"
 
+if (Test-Path "$HOME\.dotfiles.env") {
+    Get-Content "$HOME\.dotfiles.env" | ForEach-Object {
+        if ($_ -match '^\s*#' -or $_ -match '^\s*$') { return }
+        if ($_ -match '^\s*export\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') {
+            $key = $matches[1]
+            $value = $matches[2].Trim()
+            if ($value.StartsWith('"') -and $value.EndsWith('"')) { $value = $value.Substring(1, $value.Length - 2) }
+            if ($value.StartsWith("'") -and $value.EndsWith("'")) { $value = $value.Substring(1, $value.Length - 2) }
+            Set-Item -Path "Env:$key" -Value $value
+        }
+    }
+}
+
 # Force TLS 1.2 for all web requests
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
@@ -45,6 +58,7 @@ $packages = @(
     "KDE.Kdenlive",
     "Microsoft.PowerToys",
     "Neovim.Neovim",
+    "NSSM.NSSM",
     "Obsidian.Obsidian",
     "Ollama.Ollama",
     "Python.Python.3.12",
@@ -92,6 +106,39 @@ if (Get-Command nvm -ErrorAction SilentlyContinue) {
     corepack enable
 } else {
     Write-Warning "NVM command not found in active session."
+}
+
+Write-Host "--- 8. Ensuring prompt theme dependencies ---" -ForegroundColor Cyan
+$promptTheme = if ($null -ne $env:DOTFILES_PROMPT_THEME -and $env:DOTFILES_PROMPT_THEME.Trim() -ne "") { $env:DOTFILES_PROMPT_THEME.ToLowerInvariant() } else { "p10k" }
+if ($promptTheme -eq "p10k") {
+    $omzDir = Join-Path $HOME ".oh-my-zsh"
+    $p10kThemeDir = Join-Path $omzDir "custom\themes\powerlevel10k"
+    if (Test-Path $p10kThemeDir) {
+        Write-Host "powerlevel10k already installed." -ForegroundColor Green
+    } elseif (Test-Path $omzDir) {
+        if (Get-Command git -ErrorAction SilentlyContinue) {
+            $p10kParentDir = Split-Path $p10kThemeDir -Parent
+            New-Item -ItemType Directory -Path $p10kParentDir -Force | Out-Null
+            try {
+                git clone --depth 1 https://github.com/romkatv/powerlevel10k.git $p10kThemeDir | Out-Null
+            } catch {
+                Write-Warning "Unable to install powerlevel10k: $_"
+            }
+        }
+    } else {
+        Write-Host "Skipping powerlevel10k install because $omzDir was not found." -ForegroundColor Yellow
+    }
+} elseif ($promptTheme -eq "starship") {
+    winget install --id Starship.Starship --silent --accept-package-agreements --accept-source-agreements --exact --no-upgrade
+}
+
+Write-Host "=== Optional: Local OpenCode + llama.cpp Setup ===" -ForegroundColor Cyan
+$enableLocalAi = $env:DOTFILES_ENABLE_LOCAL_AI
+if ($null -ne $enableLocalAi -and ($enableLocalAi -eq "1" -or $enableLocalAi -eq "true" -or $enableLocalAi -eq "True")) {
+    $localAiScript = "{{ .chezmoi.sourceDir }}\install-scripts\local-ai.ps1"
+    if (Test-Path $localAiScript) {
+        & $localAiScript
+    }
 }
 
 Write-Host "=== Windows Setup Complete! ===" -ForegroundColor Green

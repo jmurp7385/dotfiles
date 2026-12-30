@@ -17,6 +17,31 @@ alias open="explorer.exe"
 export PATH="$APPDATA/npm:$PATH"
 {{ end -}}
 
+# Local AI / llama.cpp paths
+export PATH="$HOME/.local/bin:$HOME/.local/share/local-ai/bin:$PATH"
+export LLAMA_CPP_HOME="$HOME/.local/share/local-ai"
+export LLAMA_MODEL_DIR="$HOME/.local/share/local-ai/models"
+mkdir -p "$HOME/.local/bin" "$HOME/.local/share/local-ai/models" 2>/dev/null || true
+
+local_llm_launcher=""
+if [[ -x "$HOME/.local/share/local-ai/start-local-llm.sh" ]]; then
+  local_llm_launcher="$HOME/.local/share/local-ai/start-local-llm.sh"
+fi
+if [[ -z "$local_llm_launcher" && -f "$HOME/.local/share/local-ai/start-local-llm.ps1" ]]; then
+  local_llm_launcher="$HOME/.local/share/local-ai/start-local-llm.ps1"
+fi
+
+if [[ -n "$local_llm_launcher" ]]; then
+  if [[ "$local_llm_launcher" == *.ps1 ]]; then
+    alias start-local-llm='if command -v pwsh >/dev/null 2>&1; then pwsh -NoProfile -ExecutionPolicy Bypass -File "$HOME/.local/share/local-ai/start-local-llm.ps1"; elif command -v powershell.exe >/dev/null 2>&1; then powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$HOME/.local/share/local-ai/start-local-llm.ps1"; else echo "PowerShell is required to run the local LLM launcher." >&2; fi'
+  else
+    alias start-local-llm="$HOME/.local/share/local-ai/start-local-llm.sh"
+  fi
+  alias stop-local-llm='if command -v powershell.exe >/dev/null 2>&1; then powershell.exe -NoLogo -NoProfile -Command "Get-Service LocalAiLlamaServer -ErrorAction SilentlyContinue | Stop-Service -ErrorAction SilentlyContinue" 2>/dev/null || pkill -f "llama-server.*--port 8080" || true; else pkill -f "llama-server.*--port 8080" || true; fi'
+  alias status-local-llm='if command -v powershell.exe >/dev/null 2>&1; then powershell.exe -NoLogo -NoProfile -Command "Get-Service LocalAiLlamaServer -ErrorAction SilentlyContinue | Format-Table -AutoSize Name,Status" 2>/dev/null || ps -ef | grep llama-server | grep -v grep || true; else ps -ef | grep llama-server | grep -v grep || true; fi'
+fi
+unset local_llm_launcher
+
 # Node / NVM
 {{ if eq .chezmoi.os "darwin" -}}
 export NVM_DIR="$HOME/.nvm"

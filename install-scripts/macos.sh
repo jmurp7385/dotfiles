@@ -35,3 +35,18 @@ export NVM_DIR="$HOME/.nvm"
 nvm install --lts
 nvm use --lts
 corepack enable
+
+echo "=== 5 Ensuring prompt theme dependencies ==="
+if [[ "${DOTFILES_PROMPT_THEME:-p10k}" == "p10k" ]]; then
+    P10K_THEME_DIR="$HOME/.oh-my-zsh/custom/themes/powerlevel10k"
+    if [[ -d "$P10K_THEME_DIR" ]]; then
+        echo "powerlevel10k already installed."
+    elif [[ -d "$HOME/.oh-my-zsh" ]]; then
+        mkdir -p "$(dirname "$P10K_THEME_DIR")"
+        git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$P10K_THEME_DIR" || true
+    else
+        echo "Skipping powerlevel10k install because ~/.oh-my-zsh is not present."
+    fi
+elif [[ "${DOTFILES_PROMPT_THEME:-p10k}" == "starship" ]]; then
+    brew list starship &>/dev/null || brew install starship
+fi

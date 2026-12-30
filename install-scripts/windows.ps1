@@ -63,3 +63,27 @@ if (Get-Command nvm -ErrorAction SilentlyContinue) {
     Write-Host "Enabling Corepack..." -ForegroundColor Yellow
     corepack enable
 }
+
+Write-Host "--- 6 Ensuring prompt theme dependencies ---" -ForegroundColor Cyan
+$promptTheme = if ($null -ne $env:DOTFILES_PROMPT_THEME -and $env:DOTFILES_PROMPT_THEME.Trim() -ne "") { $env:DOTFILES_PROMPT_THEME.ToLowerInvariant() } else { "p10k" }
+if ($promptTheme -eq "p10k") {
+    $omzDir = Join-Path $HOME ".oh-my-zsh"
+    $p10kThemeDir = Join-Path $omzDir "custom\themes\powerlevel10k"
+    if (Test-Path $p10kThemeDir) {
+        Write-Host "powerlevel10k already installed." -ForegroundColor Green
+    } elseif (Test-Path $omzDir) {
+        if (Get-Command git -ErrorAction SilentlyContinue) {
+            $p10kParentDir = Split-Path $p10kThemeDir -Parent
+            New-Item -ItemType Directory -Path $p10kParentDir -Force | Out-Null
+            try {
+                git clone --depth 1 https://github.com/romkatv/powerlevel10k.git $p10kThemeDir | Out-Null
+            } catch {
+                Write-Warning "Unable to install powerlevel10k: $_"
+            }
+        }
+    } else {
+        Write-Host "Skipping powerlevel10k install because $omzDir was not found." -ForegroundColor Yellow
+    }
+} elseif ($promptTheme -eq "starship") {
+    winget install --id Starship.Starship --silent --accept-package-agreements --accept-source-agreements --exact --no-upgrade
+}

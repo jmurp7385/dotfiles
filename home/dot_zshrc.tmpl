@@ -1,18 +1,54 @@
 export ZSH="$HOME/.oh-my-zsh"
 
+# Optional dotfiles-wide env overrides.
+[[ -r "$HOME/.dotfiles.env" ]] && source "$HOME/.dotfiles.env"
+
 # Prompt theme selector:
 # - p10k (default): uses powerlevel10k and ~/.p10k.zsh when present
 # - starship: uses Starship prompt initialization
+# - fallback: used automatically when the p10k theme isn't installed yet
 if [[ -z "${DOTFILES_PROMPT_THEME:-}" ]]; then
   export DOTFILES_PROMPT_THEME="p10k"
 fi
+
+ensure_p10k_installed() {
+  local p10k_theme_dir="$ZSH/custom/themes/powerlevel10k"
+  if [[ -d "$p10k_theme_dir" ]]; then
+    return 0
+  fi
+
+  if command -v git >/dev/null 2>&1; then
+    echo "[dotfiles] Installing powerlevel10k theme..."
+    mkdir -p "$(dirname "$p10k_theme_dir")"
+    git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$p10k_theme_dir" 2>/dev/null || {
+      echo "[dotfiles] Failed to install powerlevel10k; falling back to robbyrussell" >&2
+      return 1
+    }
+    return 0
+  fi
+
+  echo "[dotfiles] git is required to install powerlevel10k; falling back to robbyrussell" >&2
+  return 1
+}
 
 case "$DOTFILES_PROMPT_THEME" in
   starship)
     ZSH_THEME=""
     ;;
-  p10k|*)
-    ZSH_THEME="powerlevel10k/powerlevel10k"
+  p10k)
+    if ensure_p10k_installed; then
+      ZSH_THEME="powerlevel10k/powerlevel10k"
+    elif command -v starship >/dev/null 2>&1; then
+      export DOTFILES_PROMPT_THEME="starship"
+      ZSH_THEME=""
+    else
+      echo "[dotfiles] powerlevel10k theme could not be installed; using robbyrussell" >&2
+      export DOTFILES_PROMPT_THEME="fallback"
+      ZSH_THEME="robbyrussell"
+    fi
+    ;;
+  *)
+    ZSH_THEME="robbyrussell"
     ;;
 esac
 

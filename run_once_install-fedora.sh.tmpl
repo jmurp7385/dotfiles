@@ -2,6 +2,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ -f "$HOME/.dotfiles.env" ]]; then
+    set -a
+    source "$HOME/.dotfiles.env"
+    set +a
+fi
+
 echo "=== 1. Enabling RPM Fusion ==="
 if ! rpm -q rpmfusion-free-release &>/dev/null; then
     sudo dnf install -y https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-$(rpm -E %fedora).noarch.rpm \
@@ -49,6 +55,31 @@ if command -v nvm &>/dev/null; then
     nvm install --lts || true
     nvm use --lts || true
     corepack enable || true
+fi
+
+echo "=== 6. Ensuring prompt theme dependencies ==="
+if [[ "${DOTFILES_PROMPT_THEME:-p10k}" == "p10k" ]]; then
+    P10K_THEME_DIR="$HOME/.oh-my-zsh/custom/themes/powerlevel10k"
+    if [[ -d "$P10K_THEME_DIR" ]]; then
+        echo "powerlevel10k already installed."
+    elif [[ -d "$HOME/.oh-my-zsh" ]]; then
+        if command -v git &>/dev/null; then
+            mkdir -p "$(dirname "$P10K_THEME_DIR")"
+            git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "$P10K_THEME_DIR" || true
+        fi
+    else
+        echo "Skipping powerlevel10k install because ~/.oh-my-zsh is not present."
+    fi
+elif [[ "${DOTFILES_PROMPT_THEME:-p10k}" == "starship" ]]; then
+    sudo dnf install -y starship || true
+fi
+
+echo "=== Optional: Local OpenCode + llama.cpp Setup ==="
+if [[ "${DOTFILES_ENABLE_LOCAL_AI:-false}" == "true" || "${DOTFILES_ENABLE_LOCAL_AI:-false}" == "1" ]]; then
+    LOCAL_AI_SCRIPT="{{ .chezmoi.sourceDir }}/install-scripts/local-ai.sh"
+    if [[ -f "$LOCAL_AI_SCRIPT" ]]; then
+        bash "$LOCAL_AI_SCRIPT"
+    fi
 fi
 
 echo "=== Fedora setup complete! ==="
